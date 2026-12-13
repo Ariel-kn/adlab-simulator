@@ -2,7 +2,7 @@ export type ScenarioId = 'ecommerce' | 'restaurant' | 'b2b';
 
 export type CurrencyCode = 'EUR' | 'XOF' | 'USD';
 
-export type WorkspaceTab = 'brief' | 'minisite' | 'meta' | 'ga4' | 'gsc';
+export type WorkspaceTab = 'brief' | 'minisite' | 'meta' | 'ga4' | 'gsc' | 'melee_eval' | 'campaign_exercise';
 
 export type CoachMode = 'diagnostic' | 'ia_master';
 

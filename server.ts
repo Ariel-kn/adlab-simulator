@@ -899,6 +899,266 @@ app.post('/api/bilan/webhook', async (req, res) => {
 });
 
 // ============================================================================
+// Route 5: POST /api/evaluation/grade (AI Grading for Mêlée Evaluation)
+// ============================================================================
+
+app.post('/api/evaluation/grade', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const program = sanitizeText(body.program, 50) || 'Marketing Digital';
+    const answers = body.answers || {};
+
+    const briefAnalysis = sanitizeText(answers.briefAnalysis, 1500);
+    const metaAdsAnalysis = sanitizeText(answers.metaAdsAnalysis, 1500);
+    const analyticsAnalysis = sanitizeText(answers.analyticsAnalysis, 1500);
+    const causesAndConsequences = sanitizeText(answers.causesAndConsequences, 1500);
+    const recommendedActions = sanitizeText(answers.recommendedActions, 1500);
+
+    const ai = getGeminiClient();
+
+    const prompt = `Tu es un Enseignant Expert en Marketing Digital, Media Buying et Data Analytics.
+Évalue la copie d'un(e) apprenant(e) en filière "${program}" pour une épreuve d'évaluation de mêlée de 30 minutes.
+L'épreuve présente des données analytiques pêle-mêle (Brief d'entreprise, Meta Ads, Analytics GA4/GSC).
+
+Réponses de l'apprenant :
+1) Analyse du Brief & Positionnement : "${briefAnalysis || '(Non répondu)'}"
+2) Analyse des Campagnes Meta Ads (Budgets, ABO/CBO, Cibles, Créatives) : "${metaAdsAnalysis || '(Non répondu)'}"
+3) Analyse des Données Analytiques (Trafic, Tracking, SEO/GSC) : "${analyticsAnalysis || '(Non répondu)'}"
+4) Diagnostic des Causes & Conséquences : "${causesAndConsequences || '(Non répondu)'}"
+5) Pistes de Solutions & Recommandations : "${recommendedActions || '(Non répondu)'}"
+
+Consignes d'évaluation :
+- Note globale sur 100 (score100) objective et nuancée.
+- Rédige un "officialCorrectionType" (Corrigé type officiel et détaillé expliquant ce qu'il fallait répondre, les bonnes pratiques de media buying, l'interprétation des KPI, l'arbitrage ABO/CBO et le tracking).
+- Liste 3 à 4 points forts (strengths).
+- Liste 2 à 3 axes d'amélioration (improvements).
+Réponds impérativement en JSON structuré.`;
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: prompt,
+      config: {
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            score100: { type: Type.NUMBER },
+            officialCorrectionType: { type: Type.STRING },
+            strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+            improvements: { type: Type.ARRAY, items: { type: Type.STRING } },
+          },
+          required: ['score100', 'officialCorrectionType', 'strengths', 'improvements'],
+        },
+      },
+    });
+
+    const rawText = response.text?.trim();
+    if (!rawText) throw new Error('EMPTY_GEMINI_RESPONSE');
+    const parsed = JSON.parse(rawText);
+
+    res.json({
+      ...parsed,
+      gradedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Erreur notation IA';
+    if (message === 'GEMINI_API_KEY_MISSING') {
+      res.status(503).json({ error: "La clé API Gemini n'est pas configurée côté serveur." });
+      return;
+    }
+    res.status(500).json({ error: `Échec de la notation IA de mêlée : ${message}` });
+  }
+});
+
+// ============================================================================
+// Route 6: POST /api/bilan/grade (AI Grading for Standard Scenario Submissions)
+// ============================================================================
+
+app.post('/api/bilan/grade', async (req, res) => {
+  try {
+    const submission = req.body?.submission || {};
+    const ai = getGeminiClient();
+
+    const prompt = `Tu es un Enseignant Expert en Marketing Digital. Évalue la soumission de bilan d'un étudiant sur le simulateur Meta Ads & Analytics.
+Données de soumission :
+- Scénario : ${submission.scenarioSummary?.scenarioName || 'Général'}
+- Étudiant : ${submission.student?.fullName || 'Apprenant'} (${submission.student?.program || ''})
+- Score calculé brut : ${submission.score?.total || 0}/100
+- Campagnes Meta : ${JSON.stringify(submission.metaSnapshot || {}).slice(0, 2000)}
+- Tracking : ${JSON.stringify(submission.trackingSnapshot || {})}
+
+Génère une évaluation pédagogique rigoureuse en JSON avec :
+1) score100 (nombre sur 100)
+2) officialCorrectionType (corrigé type et analyse détaillée de la stratégie publicitaire et du ROI)
+3) strengths (liste de 3 points forts)
+4) improvements (liste de 2 axes d'amélioration)
+Réponds en français.`;
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: prompt,
+      config: {
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            score100: { type: Type.NUMBER },
+            officialCorrectionType: { type: Type.STRING },
+            strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+            improvements: { type: Type.ARRAY, items: { type: Type.STRING } },
+          },
+          required: ['score100', 'officialCorrectionType', 'strengths', 'improvements'],
+        },
+      },
+    });
+
+    const rawText = response.text?.trim();
+    if (!rawText) throw new Error('EMPTY_GEMINI_RESPONSE');
+    const parsed = JSON.parse(rawText);
+
+    res.json({
+      ...parsed,
+      gradedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Erreur notation bilan';
+    if (message === 'GEMINI_API_KEY_MISSING') {
+      res.status(503).json({ error: "La clé API Gemini n'est pas configurée." });
+      return;
+    }
+    res.status(500).json({ error: `Échec de la notation du bilan : ${message}` });
+  }
+});
+
+// ============================================================================
+// Route 7: POST /api/trainer/generate-exercise (AI Exercise Generator)
+// ============================================================================
+
+app.post('/api/trainer/generate-exercise', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const promptHint = sanitizeText(body.promptHint, 500);
+    const targetBudget = Number(body.targetMonthlyBudgetEur) > 0 ? Number(body.targetMonthlyBudgetEur) : 3500;
+
+    const ai = getGeminiClient();
+    const prompt = `Tu es un Formateur Expert en Media Buying et Meta Ads. Génère un cas pratique d'exercice de campagne Méta de A à Z (Testing, Scaling, Retargeting) pour des étudiants.
+Contexte / Consigne souhaitée par le formateur : "${promptHint || 'Créer une campagne e-commerce mode avec test de créatives et scaling CBO'}"
+Budget mensuel cible : ${targetBudget} EUR.
+
+Retourne en JSON :
+1) title (Titre clair de l'exercice)
+2) instructions (Instructions détaillées incluant les attentes sur les AdSets, les audiences, les créatives testing/scaling/retargeting, et les règles UTM)
+3) requiredPhases (tableau parmi ["Testing", "Scaling", "Retargeting"])
+4) targetObjective ("Ventes" | "Prospects" | "Trafic")`;
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: prompt,
+      config: {
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            title: { type: Type.STRING },
+            instructions: { type: Type.STRING },
+            requiredPhases: { type: Type.ARRAY, items: { type: Type.STRING } },
+            targetObjective: { type: Type.STRING, description: 'Ventes | Prospects | Trafic' },
+          },
+          required: ['title', 'instructions', 'requiredPhases', 'targetObjective'],
+        },
+      },
+    });
+
+    const rawText = response.text?.trim();
+    if (!rawText) throw new Error('EMPTY_RESPONSE');
+    const parsed = JSON.parse(rawText);
+
+    res.json({
+      ...parsed,
+      targetMonthlyBudgetEur: targetBudget,
+      createdAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Erreur génération exercice';
+    if (message === 'GEMINI_API_KEY_MISSING') {
+      res.status(503).json({ error: "Clé API Gemini non configurée." });
+      return;
+    }
+    res.status(500).json({ error: `Échec génération exercice : ${message}` });
+  }
+});
+
+// ============================================================================
+// Route 8: POST /api/campaign-exercise/grade (AI Grading for Campaign Exercise)
+// ============================================================================
+
+app.post('/api/campaign-exercise/grade', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const exercise = body.exercise || {};
+    const structure = body.campaignStructure || {};
+
+    const ai = getGeminiClient();
+    const prompt = `Tu es un Enseignant Expert en Media Buying Meta Ads. Évalue la campagne construite par un apprenant pour l'exercice : "${exercise.title || 'Exercice Campagne'}"
+Consignes du formateur : "${exercise.instructions || ''}"
+Budget cible : ${exercise.targetMonthlyBudgetEur || 3500} EUR.
+
+Campagne soumise par l'étudiant :
+- Nom : ${structure.campaignName || ''}
+- Objectif : ${structure.objective || ''}
+- Optimisation (ABO/CBO) : ${structure.budgetOptimization || ''}
+- Budget quotidien total : ${structure.totalDailyBudgetEur || 0} EUR
+- AdSets (${structure.adSets?.length || 0}) : ${JSON.stringify(structure.adSets || [])}
+- Créatives / Ads (${structure.ads?.length || 0}) : ${JSON.stringify(structure.ads || [])}
+
+Évalue rigoureusement en JSON :
+1) score100 (note sur 100)
+2) officialCorrectionType (corrigé type détaillé comparant la structure de l'étudiant aux consignes, validant l'architecture testing/scaling/retargeting, les audiences et UTMs)
+3) strengths (liste de 3 points forts)
+4) improvements (liste de 2 axes d'amélioration)
+Réponds en français.`;
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: prompt,
+      config: {
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            score100: { type: Type.NUMBER },
+            officialCorrectionType: { type: Type.STRING },
+            strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+            improvements: { type: Type.ARRAY, items: { type: Type.STRING } },
+          },
+          required: ['score100', 'officialCorrectionType', 'strengths', 'improvements'],
+        },
+      },
+    });
+
+    const rawText = response.text?.trim();
+    if (!rawText) throw new Error('EMPTY_RESPONSE');
+    const parsed = JSON.parse(rawText);
+
+    res.json({
+      ...parsed,
+      gradedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Erreur notation exercice';
+    if (message === 'GEMINI_API_KEY_MISSING') {
+      res.status(503).json({ error: "Clé API Gemini non configurée." });
+      return;
+    }
+    res.status(500).json({ error: `Échec notation exercice : ${message}` });
+  }
+});
+
+// ============================================================================
 // Server Boot (Vite Dev Middleware or Static Dist)
 // ============================================================================
 

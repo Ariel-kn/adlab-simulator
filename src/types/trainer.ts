@@ -17,6 +17,7 @@ export interface TrainerCohort {
   expectedScenario: ScenarioId | 'libre';
   currency: CurrencyCode;
   aiHelpBlocked?: boolean;
+  evaluationUnlocked?: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -121,6 +122,93 @@ export interface TrainerSubmission {
     decisionLogs: Array<Pick<DecisionLogEntry, 'id' | 'day' | 'category' | 'summary'>>;
   };
   trainerReview: TrainerReview;
+  aiGrading?: {
+    score100: number;
+    officialCorrectionType: string;
+    strengths: string[];
+    improvements: string[];
+    gradedAt: string;
+  };
   submittedAt?: string;
   updatedAt?: string;
 }
+
+export interface MeleeSubmission {
+  id: string;
+  ownerUid: string;
+  classCode: string;
+  student: StudentIdentity;
+  program: 'Marketing Digital' | 'Business Digital';
+  answers: {
+    briefAnalysis: string;
+    metaAdsAnalysis: string;
+    analyticsAnalysis: string;
+    causesAndConsequences: string;
+    recommendedActions: string;
+  };
+  aiEvaluation?: {
+    score100: number;
+    officialCorrectionType: string;
+    strengths: string[];
+    improvements: string[];
+    gradedAt: string;
+  };
+  trainerReview: TrainerReview;
+  timeSpentSeconds: number;
+  submittedAt: string;
+  updatedAt?: string;
+}
+
+export interface CampaignExerciseDefinition {
+  id: string;
+  classCode: string;
+  title: string;
+  instructions: string;
+  targetMonthlyBudgetEur: number;
+  requiredPhases: Array<'Testing' | 'Scaling' | 'Retargeting'>;
+  targetObjective: 'Ventes' | 'Prospects' | 'Trafic';
+  createdAt: string;
+}
+
+export interface CampaignExerciseSubmission {
+  id: string;
+  ownerUid: string;
+  classCode: string;
+  student: StudentIdentity;
+  campaignStructure: {
+    campaignName: string;
+    objective: string;
+    budgetOptimization: 'ABO' | 'CBO';
+    totalDailyBudgetEur: number;
+    adSets: Array<{
+      name: string;
+      phase: 'Testing' | 'Scaling' | 'Retargeting';
+      dailyBudgetEur: number;
+      audienceDescription: string;
+      placement: string;
+    }>;
+    ads: Array<{
+      name: string;
+      phase: 'Testing' | 'Scaling' | 'Retargeting';
+      creativeAngle: string;
+      format: string;
+      primaryText: string;
+      headline: string;
+      cta: string;
+      utmCampaign: string;
+    }>;
+  };
+  aiEvaluation?: {
+    score100: number;
+    officialCorrectionType: string;
+    strengths: string[];
+    improvements: string[];
+    gradedAt: string;
+  };
+  trainerReview: TrainerReview;
+  submittedAt: string;
+  updatedAt?: string;
+}
+
+
+

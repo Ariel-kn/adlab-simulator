@@ -7,6 +7,7 @@ import {
   Download,
   FastForward,
   FileCheck2,
+  FileText,
   Globe,
   GraduationCap,
   Layers,
@@ -23,13 +24,16 @@ import {
 } from 'lucide-react';
 import { BilanModal } from './components/BilanModal';
 import { BriefBrandTab } from './components/BriefBrandTab';
+import { CampaignExerciseTab } from './components/CampaignExerciseTab';
 import { CoachPanel } from './components/CoachPanel';
 import { Ga4Tab } from './components/Ga4Tab';
 import { GscTab } from './components/GscTab';
 import { LearnerOnboardingModal, SwitchLearnerModal } from './components/LearnerOnboardingModal';
+import { MeleeEvaluationTab } from './components/MeleeEvaluationTab';
 import { MetaAdsTab, PreFillCampaignDraft } from './components/MetaAdsTab';
 import { MiniSiteTab } from './components/MiniSiteTab';
 import { TrainerDashboardModal } from './components/TrainerDashboardModal';
+import { TrainerEvaluationReviewModal } from './components/TrainerEvaluationReviewModal';
 import { SCENARIO_TEMPLATES } from './data/scenarios';
 import { computePedagogicalScore } from './engine/simulationEngine';
 import { useSimulatorStore } from './hooks/useSimulatorStore';
@@ -39,6 +43,7 @@ import {
   getLocalAiLock,
   LOCAL_AI_LOCK_KEY,
   subscribeCohortAiPolicy,
+  subscribeCohortDetails,
 } from './lib/trainerService';
 import {
   CoachRecommendation,
@@ -47,6 +52,7 @@ import {
   ScenarioId,
   WorkspaceTab,
 } from './types/simulator';
+import { TrainerCohort } from './types/trainer';
 
 const THEME_STORAGE_KEY = 'adlab_theme_v1';
 
@@ -132,16 +138,25 @@ export default function App() {
     };
   }, []);
 
+  const [cohort, setCohort] = useState<TrainerCohort | null>(null);
+
   useEffect(() => {
     const classCode = hasActiveSession ? state.student.classCode : '';
     if (!classCode) {
       setCloudAiBlocked(false);
+      setCohort(null);
       return;
     }
-    const unsub = subscribeCohortAiPolicy(classCode, (blocked) => {
+    const unsubPolicy = subscribeCohortAiPolicy(classCode, (blocked) => {
       setCloudAiBlocked(blocked);
     });
-    return () => unsub();
+    const unsubDetails = subscribeCohortDetails(classCode, (c) => {
+      setCohort(c);
+    });
+    return () => {
+      unsubPolicy();
+      unsubDetails();
+    };
   }, [hasActiveSession, state.student.classCode]);
 
   const aiHelpBlocked = cloudAiBlocked || localAiBlocked;
@@ -261,6 +276,20 @@ export default function App() {
       label: 'Search Console',
       icon: Search,
       accentText: 'text-[#4F46E5] dark:text-indigo-400',
+    },
+    {
+      id: 'melee_eval',
+      num: '6.',
+      label: 'Évaluation Mêlée (30 min)',
+      icon: FileText,
+      accentText: 'text-indigo-600 dark:text-indigo-400',
+    },
+    {
+      id: 'campaign_exercise',
+      num: '7.',
+      label: 'Exercice Campagne A à Z',
+      icon: Layers,
+      accentText: 'text-blue-600 dark:text-blue-400',
     },
   ];
 
@@ -665,6 +694,12 @@ export default function App() {
                 onUpdatePage={updateGscPage}
                 onRequestIndexing={requestGscIndexing}
               />
+            )}
+            {activeTab === 'melee_eval' && (
+              <MeleeEvaluationTab student={state.student} cohort={cohort} currency={state.currency} />
+            )}
+            {activeTab === 'campaign_exercise' && (
+              <CampaignExerciseTab student={state.student} cohort={cohort} currency={state.currency} />
             )}
           </div>
         </main>

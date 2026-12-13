@@ -18,6 +18,7 @@ import { formatMoney } from './currency';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import { CurrencyCode, SimulatorState } from '../types/simulator';
 import {
+  MeleeSubmission,
   TrainerCohort,
   TrainerReview,
   TrainerSubmission,
@@ -364,6 +365,34 @@ export function subscribeCohortAiPolicy(
   );
 }
 
+export function subscribeCohortDetails(
+  classCode: string,
+  onChange: (cohort: TrainerCohort | null) => void
+): () => void {
+  const trimmed = (classCode || '').trim();
+  if (trimmed.length < 2) {
+    onChange(null);
+    return () => {};
+  }
+  const code = normalizeClassCode(trimmed);
+  const ref = doc(db, 'cohorts', code);
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (!snap.exists()) {
+        onChange(null);
+        return;
+      }
+      onChange(snap.data() as TrainerCohort);
+    },
+    () => {
+      onChange(null);
+    }
+  );
+}
+
+
+
 export async function fetchTrainerCohorts(user: User): Promise<TrainerCohort[]> {
   const path = 'cohorts';
   try {
@@ -414,6 +443,67 @@ export function subscribeCohortSubmissions(
     }
   );
 }
+
+export function subscribeMeleeSubmissions(
+  classCode: string,
+  onData: (rows: MeleeSubmission[]) => void,
+  onError: (err: Error) => void
+): () => void {
+  const code = normalizeClassCode(classCode);
+  const path = `cohorts/${code}/melee_submissions`;
+  const q = query(
+    collection(db, 'cohorts', code, 'melee_submissions'),
+    orderBy('submittedAt', 'desc'),
+    limit(100)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows: MeleeSubmission[] = snap.docs.map((d) => {
+        const data = d.data();
+        return {
+          ...(data as Omit<MeleeSubmission, 'id'>),
+          id: d.id,
+          submittedAt: formatFirestoreTimestamp(data.submittedAt),
+          updatedAt: formatFirestoreTimestamp(data.updatedAt),
+        };
+      });
+      onData(rows);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (e) {
+        onError(e instanceof Error ? e : new Error(String(e)));
+      }
+    }
+  );
+}
+
+export async function saveMeleeReview(
+  classCode: string,
+  submissionId: string,
+  grade: number,
+  comment: string,
+  status: 'validated' | 'needs_revision',
+  reviewerName?: string
+): Promise<void> {
+  const code = normalizeClassCode(classCode);
+  const ref = doc(db, 'cohorts', code, 'melee_submissions', submissionId);
+  try {
+    await updateDoc(ref, {
+      'trainerReview.trainerGrade': Number(grade),
+      'trainerReview.comment': (comment || '').trim(),
+      'trainerReview.status': status,
+      ...(reviewerName ? { 'trainerReview.reviewerName': reviewerName } : {}),
+      'trainerReview.reviewedAt': new Date().toISOString(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `cohorts/${code}/melee_submissions/${submissionId}`);
+  }
+}
+
 
 export async function submitLearnerBilanToCloud(
   user: User,
