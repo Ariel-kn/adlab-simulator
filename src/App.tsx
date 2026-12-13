@@ -295,171 +295,205 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F1F5F9]">
-      {/* ZONE 1: Fixed Top Header (56px) — zero-overlap responsive layout */}
-      <header className="sticky top-0 z-30 h-14 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-xs border-b border-[#E2E8F0] dark:border-[#1E293B] px-3 lg:px-5 flex items-center justify-between gap-2 no-print">
-        {/* Left: Mobile Drawer Toggle + Brand & Compact Scenario Selector */}
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+      {/* ZONE 1: Modern Organized Top Header (56px) */}
+      <header className="sticky top-0 z-30 h-14 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80 px-3 sm:px-4 lg:px-5 flex items-center justify-between gap-2.5 no-print select-none shadow-xs">
+        {/* Left: Mobile Drawer Toggle + Logo + Scenario Switcher */}
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0">
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="lg:hidden p-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md shrink-0"
+            className="lg:hidden p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors shrink-0"
             aria-label="Menu de navigation"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
 
-          <div className="flex items-center gap-2 min-w-0 shrink-0">
-            <span className="w-6 h-6 rounded-md bg-slate-900 dark:bg-[#1877F2] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+          {/* Brand Logo & Badge */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-bold text-xs flex items-center justify-center shadow-xs shrink-0">
               A
-            </span>
-            <span className="font-display font-bold text-sm tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
-              AdLab
-            </span>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-bold text-sm tracking-tight text-slate-900 dark:text-slate-100 font-display">
+                AdLab
+              </span>
+              <span className="hidden md:inline text-[10px] font-semibold tracking-wider uppercase text-slate-400 dark:text-slate-500">
+                Simulator
+              </span>
+            </div>
           </div>
 
-          <span className="hidden sm:inline text-slate-300 dark:text-slate-700 shrink-0">/</span>
+          <div className="hidden sm:block h-4 w-px bg-slate-200 dark:bg-slate-800 shrink-0" />
 
-          <select
-            aria-label="Sélectionner un scénario"
-            value={state.scenarioId}
-            onChange={(e) => switchScenario(e.target.value as ScenarioId)}
-            className="hidden sm:block w-[152px] xl:w-[178px] truncate px-2 py-1.5 text-xs font-medium bg-[#F8FAFC] dark:bg-[#162032] border border-[#E2E8F0] dark:border-[#1E293B] rounded-md text-slate-800 dark:text-slate-100 hover:border-slate-300 dark:hover:border-slate-600 focus:outline-none focus:border-[#1877F2] shrink-0"
-          >
-            {(Object.keys(SCENARIO_TEMPLATES) as ScenarioId[]).map((id) => (
-              <option key={id} value={id}>
-                {SCENARIO_TEMPLATES[id].shortTitle}
-              </option>
-            ))}
-          </select>
+          {/* Scenario Selector Dropdown */}
+          <div className="hidden sm:flex items-center relative shrink-0">
+            <select
+              aria-label="Sélectionner un scénario"
+              value={state.scenarioId}
+              onChange={(e) => switchScenario(e.target.value as ScenarioId)}
+              className="h-8 pl-2.5 pr-6 text-xs font-medium bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors appearance-none cursor-pointer max-w-[170px] xl:max-w-[190px] truncate"
+            >
+              {(Object.keys(SCENARIO_TEMPLATES) as ScenarioId[]).map((id) => (
+                <option key={id} value={id}>
+                  {SCENARIO_TEMPLATES[id].shortTitle}
+                </option>
+              ))}
+            </select>
+            <span className="pointer-events-none absolute right-2 text-slate-400 text-[10px]">▼</span>
+          </div>
         </div>
 
-        {/* Center: Prominent Time Controller */}
-        <div className="flex items-center gap-1 bg-[#F8FAFC] dark:bg-[#162032] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg px-1.5 py-1 shrink-0">
-          <span className="inline-flex items-center gap-1.5 px-2 text-xs font-mono-num font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-            <CalendarClock className="w-3.5 h-3.5 text-[#1877F2] dark:text-blue-400 shrink-0" />
-            <span>J{state.currentDay}</span>
-          </span>
+        {/* Center: High-Precision Simulation Time Controller */}
+        <div className="flex items-center bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 rounded-lg p-0.5 shadow-2xs shrink-0">
+          <div className="flex items-center gap-1.5 px-2 py-1 text-xs font-semibold text-slate-800 dark:text-slate-100">
+            <CalendarClock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span className="font-mono">J{state.currentDay}</span>
+          </div>
+          <div className="w-px h-3.5 bg-slate-200 dark:bg-slate-700 my-auto" />
           <button
             type="button"
             onClick={() => advanceTime(1)}
-            className="px-2 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#1E293B] hover:bg-slate-100 dark:hover:bg-slate-800 rounded transition-colors whitespace-nowrap"
+            title="Avancer le simulateur de 24 heures (1 jour)"
+            className="h-6 sm:h-7 px-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-slate-700 rounded-md transition-all whitespace-nowrap"
           >
             +24h
           </button>
           <button
             type="button"
             onClick={() => advanceTime(7)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-white bg-[#1877F2] hover:bg-[#1565D8] rounded transition-colors whitespace-nowrap"
+            title="Avancer le simulateur de 7 jours"
+            className="h-6 sm:h-7 px-2 sm:px-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-md transition-all flex items-center gap-1 shadow-2xs whitespace-nowrap"
           >
             <FastForward className="w-3 h-3 shrink-0" />
-            <span className="hidden sm:inline">+7 jours</span>
-            <span className="sm:hidden">+7j</span>
+            <span className="hidden md:inline">+7 jours</span>
+            <span className="md:hidden">+7j</span>
           </button>
         </div>
 
-        {/* Right: Discreet Learner Identity, Dark Mode Toggle, Auto-save, JSON & Submit Assessment */}
-        <div className="flex items-center justify-end gap-1.5 min-w-0 flex-1">
+        {/* Right: Learner Profile, Tools Group, Formateur, & Submit CTA */}
+        <div className="flex items-center justify-end gap-1.5 sm:gap-2 min-w-0 shrink-0">
+          {/* Active Learner Profile Pill */}
           {hasActiveSession && state.student.fullName && (
             <button
               type="button"
               onClick={() => setShowSwitchLearnerModal(true)}
-              title={`Apprenant actif : ${state.student.fullName} (${state.student.classCode}) — Cliquer pour changer d'apprenant`}
-              className="hidden lg:inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-[#F8FAFC] dark:bg-[#162032] border border-[#E2E8F0] dark:border-[#1E293B] hover:border-slate-300 dark:hover:border-slate-600 rounded-md max-w-[180px] truncate shrink-0"
+              title={`Apprenant actif : ${state.student.fullName} (${state.student.classCode}) — Cliquer pour changer`}
+              className="hidden lg:inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 border border-slate-200 dark:border-slate-700 rounded-lg transition-colors max-w-[190px] truncate"
             >
-              <User className="w-3 h-3 text-[#1877F2] dark:text-blue-400 shrink-0" />
-              <span className="truncate">{state.student.fullName}</span>
+              <div className="relative flex items-center justify-center shrink-0">
+                <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-emerald-500 rounded-full" />
+              </div>
+              <span className="truncate font-semibold">{state.student.fullName}</span>
               <span className="text-slate-300 dark:text-slate-600">·</span>
-              <span className="font-mono-num text-slate-500 dark:text-slate-400 shrink-0">
+              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
                 {state.student.classCode}
               </span>
             </button>
           )}
 
-          <span className="hidden 2xl:inline text-[11px] font-mono-num text-slate-500 dark:text-slate-400 whitespace-nowrap">
-            Sauvé {savedTimeFormatted}
-          </span>
+          {/* Currency Selector */}
+          <div className="relative inline-flex items-center shrink-0">
+            <select
+              aria-label="Devise d'affichage"
+              value={state.currency || 'EUR'}
+              onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+              className="h-8 pl-2 pr-5 text-xs font-mono font-semibold bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors appearance-none cursor-pointer"
+            >
+              {(Object.keys(CURRENCY_CONFIG) as CurrencyCode[]).map((code) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
+            </select>
+            <span className="pointer-events-none absolute right-1.5 text-slate-400 text-[10px]">▼</span>
+          </div>
 
-          <select
-            aria-label="Devise d'affichage"
-            value={state.currency || 'EUR'}
-            onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-            className="px-1.5 py-1 text-[11px] font-mono-num font-semibold bg-[#F8FAFC] dark:bg-[#162032] border border-[#E2E8F0] dark:border-[#1E293B] rounded-md text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#1877F2] shrink-0"
-          >
-            {(Object.keys(CURRENCY_CONFIG) as CurrencyCode[]).map((code) => (
-              <option key={code} value={code}>
-                {code}
-              </option>
-            ))}
-          </select>
-
+          {/* Trainer Portal Button */}
           <button
             type="button"
             onClick={() => setShowTrainerModal(true)}
             title="Ouvrir l'Espace Formateur"
-            className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-[#F8FAFC] dark:bg-[#162032] border border-[#E2E8F0] dark:border-[#1E293B] hover:border-slate-300 dark:hover:border-slate-600 rounded-md whitespace-nowrap shrink-0"
+            className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 hover:bg-indigo-100/80 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800/80 rounded-lg transition-colors whitespace-nowrap shrink-0 shadow-2xs"
           >
-            <GraduationCap className="w-3.5 h-3.5 text-[#1877F2] dark:text-blue-400 shrink-0" />
-            <span className="hidden xl:inline">Formateur</span>
+            <GraduationCap className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <span className="hidden xl:inline">Espace Formateur</span>
+            <span className="xl:hidden">Formateur</span>
           </button>
 
+          {/* Grouped Secondary Utilities (Import, Export, Reset, Theme) */}
+          <div className="hidden xl:flex items-center bg-slate-100/90 dark:bg-slate-800/90 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 shrink-0">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleImportFile}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              title="Importer une sauvegarde .json"
+              className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-slate-700 rounded-md transition-colors"
+            >
+              <Upload className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadJson}
+              title="Exporter la sauvegarde en .json"
+              className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-slate-700 rounded-md transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+            </button>
+            <div className="w-px h-3.5 bg-slate-200 dark:bg-slate-700 mx-0.5" />
+            <button
+              type="button"
+              onClick={resetCurrentScenario}
+              title="Réinitialiser le scénario courant"
+              className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 hover:bg-white dark:hover:bg-slate-700 rounded-md transition-colors"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+            <div className="w-px h-3.5 bg-slate-200 dark:bg-slate-700 mx-0.5" />
+            <button
+              type="button"
+              onClick={() => setIsDark((d) => !d)}
+              title={isDark ? 'Passer en mode clair' : 'Passer en mode sombre analyste'}
+              className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-slate-700 rounded-md transition-colors"
+            >
+              {isDark ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+
+          {/* Standalone Theme Toggle for smaller screens where utility group is hidden */}
           <button
             type="button"
             onClick={() => setIsDark((d) => !d)}
             title={isDark ? 'Passer en mode clair' : 'Passer en mode sombre analyste'}
-            aria-label={isDark ? 'Activer le mode clair' : 'Activer le mode sombre'}
-            className="inline-flex items-center justify-center p-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md shrink-0 transition-colors"
+            className="xl:hidden inline-flex items-center justify-center p-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg shrink-0 transition-colors"
           >
             {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
           </button>
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            onChange={handleImportFile}
-            className="hidden"
-          />
-
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            title="Importer une sauvegarde .json"
-            className="hidden xl:inline-flex items-center justify-center p-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md shrink-0"
-          >
-            <Upload className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadJson}
-            title="Exporter en .json"
-            className="hidden xl:inline-flex items-center justify-center p-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md shrink-0"
-          >
-            <Download className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={resetCurrentScenario}
-            title="Réinitialiser le scénario"
-            className="hidden xl:inline-flex items-center justify-center p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#DC2626] dark:hover:text-red-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md shrink-0"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
-
+          {/* Coach toggle when collapsed */}
           {!coachOpen && (
             <button
               type="button"
               onClick={() => setCoachOpen(true)}
-              className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#059669] dark:text-emerald-400 bg-[#ECFDF5] dark:bg-emerald-950/50 border border-[#A7F3D0] dark:border-emerald-800/60 rounded-md whitespace-nowrap shrink-0"
+              className="hidden xl:inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800/80 rounded-lg whitespace-nowrap shrink-0 transition-colors"
             >
-              <Bot className="w-3.5 h-3.5" />
+              <Bot className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Coach</span>
             </button>
           )}
 
+          {/* Primary CTA: Soumettre mon bilan */}
           <button
             type="button"
             onClick={() => setShowBilanModal(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 dark:bg-[#1877F2] hover:bg-slate-800 dark:hover:bg-[#1565D8] rounded-lg transition-colors whitespace-nowrap shrink-0"
+            title="Soumettre votre bilan pédagogique"
+            className="inline-flex items-center gap-1.5 h-8 px-3 sm:px-3.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 rounded-lg shadow-xs hover:shadow transition-all whitespace-nowrap shrink-0"
           >
             <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden sm:inline">Soumettre mon bilan</span>
