@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account and trainer/learner role metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "role": {
+          "type": "string",
+          "enum": ["learner", "trainer"],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "Cohort": {
+      "title": "Cohort",
+      "description": "Training cohort / session group owned by an instructor.",
+      "type": "object",
+      "properties": {
+        "classCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "program": {
+          "type": "string",
+          "enum": ["Marketing Digital", "Business Digital", "Mixte"],
+          "maxLength": 40
+        },
+        "trainerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "trainerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "expectedScenario": {
+          "type": "string",
+          "enum": ["ecommerce", "restaurant", "b2b", "libre"],
+          "maxLength": 20
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["EUR", "XOF", "USD"],
+          "maxLength": 10
+        },
+        "aiHelpBlocked": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "classCode",
+        "title",
+        "program",
+        "trainerUid",
+        "trainerName",
+        "expectedScenario",
+        "currency",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CohortPolicy": {
+      "title": "CohortPolicy",
+      "description": "Non-PII pedagogical lock settings for a cohort session (blocking AI assistance for learners).",
+      "type": "object",
+      "properties": {
+        "classCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "aiHelpBlocked": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["classCode", "aiHelpBlocked", "updatedAt"]
+    },
+    "CohortSubmission": {
+      "title": "CohortSubmission",
+      "description": "Compact pedagogical assessment snapshot submitted by a learner or imported from a .json backup.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["cloud", "json_import"],
+          "maxLength": 20
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["EUR", "XOF", "USD"],
+          "maxLength": 10
+        },
+        "student": {
+          "type": "object"
+        },
+        "score": {
+          "type": "object"
+        },
+        "scenarioSummary": {
+          "type": "object"
+        },
+        "trackingSnapshot": {
+          "type": "object"
+        },
+        "metaSnapshot": {
+          "type": "object"
+        },
+        "ga4GscSnapshot": {
+          "type": "object"
+        },
+        "trainerReview": {
+          "type": "object"
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "classCode",
+        "source",
+        "currency",
+        "student",
+        "score",
+        "scenarioSummary",
+        "trackingSnapshot",
+        "metaSnapshot",
+        "ga4GscSnapshot",
+        "trainerReview",
+        "submittedAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile storing authenticated role and contact info."
+    },
+    "/cohorts/{classCode}": {
+      "schema": { "$ref": "#/entities/Cohort" },
+      "description": "Instructor-managed session cohort keyed by uppercase session code."
+    },
+    "/cohort_policies/{classCode}": {
+      "schema": { "$ref": "#/entities/CohortPolicy" },
+      "description": "Non-PII session policy storing trainer AI lock flag for real-time learner enforcement."
+    },
+    "/cohorts/{classCode}/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/CohortSubmission" },
+      "description": "Learner simulator submissions and trainer evaluation reviews scoped to a cohort."
+    }
+  }
+}

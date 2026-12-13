@@ -1,0 +1,6 @@
+{
+  "name": "AdLab & Analytics Simulator",
+  "description": "Bac à sable pédagogique interconnecté pour pratiquer Meta Ads (avec analyse créative Andromeda), tracking Pixel/GA4, Google Search Console, audit de marque réelle et pilotage par IA Master.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

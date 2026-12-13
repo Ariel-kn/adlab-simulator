@@ -1,0 +1,395 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidClassCode(code) {
+      return code is string && code.size() >= 2 && code.size() <= 40 && code.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'nehemiekoukoui93@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function cohortExists(classCode) {
+      return exists(/databases/$(database)/documents/cohorts/$(classCode));
+    }
+
+    function isCohortTrainer(classCode) {
+      return isEmailVerified() &&
+        cohortExists(classCode) &&
+        get(/databases/$(database)/documents/cohorts/$(classCode)).data.trainerUid == request.auth.uid;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == uid && data.uid.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        data.role in ['learner', 'trainer'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCohort(data, classCode) {
+      return data.keys().hasAll([
+          'classCode', 'title', 'program', 'trainerUid', 'trainerName',
+          'expectedScenario', 'currency', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'classCode', 'title', 'program', 'trainerUid', 'trainerName',
+          'expectedScenario', 'currency', 'aiHelpBlocked', 'createdAt', 'updatedAt'
+        ]) &&
+        data.classCode is string && data.classCode == classCode && isValidClassCode(data.classCode) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.program in ['Marketing Digital', 'Business Digital', 'Mixte'] &&
+        data.trainerUid is string && isValidId(data.trainerUid) &&
+        data.trainerName is string && data.trainerName.size() >= 1 && data.trainerName.size() <= 120 &&
+        data.expectedScenario in ['ecommerce', 'restaurant', 'b2b', 'libre'] &&
+        data.currency in ['EUR', 'XOF', 'USD'] &&
+        (!('aiHelpBlocked' in data) || data.aiHelpBlocked is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCohortPolicy(data, classCode) {
+      return data.keys().hasAll(['classCode', 'aiHelpBlocked', 'updatedAt']) &&
+        data.keys().hasOnly(['classCode', 'aiHelpBlocked', 'updatedAt']) &&
+        data.classCode is string && data.classCode == classCode && isValidClassCode(data.classCode) &&
+        data.aiHelpBlocked is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudentMap(student) {
+      return student is map &&
+        student.keys().hasAll(['fullName', 'studentIdOrEmail', 'program', 'classCode']) &&
+        student.keys().hasOnly(['fullName', 'studentIdOrEmail', 'program', 'classCode', 'identifiedAt']) &&
+        student.fullName is string && student.fullName.size() >= 2 && student.fullName.size() <= 120 &&
+        student.studentIdOrEmail is string && student.studentIdOrEmail.size() >= 2 && student.studentIdOrEmail.size() <= 160 &&
+        student.program is string && student.program.size() >= 2 && student.program.size() <= 60 &&
+        student.classCode is string && isValidClassCode(student.classCode) &&
+        (!('identifiedAt' in student) || student.identifiedAt == null || (student.identifiedAt is string && student.identifiedAt.size() <= 64));
+    }
+
+    function isValidScoreMap(score) {
+      return score is map &&
+        score.keys().hasAll([
+          'total', 'trackingScore', 'strategyUtmScore', 'learningScalingScore',
+          'seoGscScore', 'performanceRoiScore', 'details'
+        ]) &&
+        score.keys().hasOnly([
+          'total', 'trackingScore', 'strategyUtmScore', 'learningScalingScore',
+          'seoGscScore', 'performanceRoiScore', 'details'
+        ]) &&
+        score.total is number && score.total >= 0 && score.total <= 100 &&
+        score.trackingScore is number && score.trackingScore >= 0 && score.trackingScore <= 20 &&
+        score.strategyUtmScore is number && score.strategyUtmScore >= 0 && score.strategyUtmScore <= 25 &&
+        score.learningScalingScore is number && score.learningScalingScore >= 0 && score.learningScalingScore <= 25 &&
+        score.seoGscScore is number && score.seoGscScore >= 0 && score.seoGscScore <= 15 &&
+        score.performanceRoiScore is number && score.performanceRoiScore >= 0 && score.performanceRoiScore <= 15 &&
+        score.details is list && score.details.size() <= 10 &&
+        (score.details.size() == 0 || score.details[0] is map);
+    }
+
+    function isValidScenarioSummary(summary) {
+      return summary is map &&
+        summary.keys().hasAll(['scenarioId', 'scenarioName', 'currentDay', 'aovEur', 'adCreditBalanceEur', 'initialAdCreditEur']) &&
+        summary.keys().hasOnly([
+          'scenarioId', 'scenarioName', 'currentDay', 'aovEur', 'adCreditBalanceEur',
+          'initialAdCreditEur', 'brandCompanyName', 'brandSector', 'brandWebsiteUrl'
+        ]) &&
+        summary.scenarioId in ['ecommerce', 'restaurant', 'b2b'] &&
+        summary.scenarioName is string && summary.scenarioName.size() <= 140 &&
+        summary.currentDay is number && summary.currentDay >= 0 && summary.currentDay <= 3650 &&
+        summary.aovEur is number && summary.aovEur >= 0 &&
+        summary.adCreditBalanceEur is number &&
+        summary.initialAdCreditEur is number && summary.initialAdCreditEur >= 0 &&
+        (!('brandCompanyName' in summary) || summary.brandCompanyName == null || (summary.brandCompanyName is string && summary.brandCompanyName.size() <= 140)) &&
+        (!('brandSector' in summary) || summary.brandSector == null || (summary.brandSector is string && summary.brandSector.size() <= 140)) &&
+        (!('brandWebsiteUrl' in summary) || summary.brandWebsiteUrl == null || (summary.brandWebsiteUrl is string && summary.brandWebsiteUrl.size() <= 300));
+    }
+
+    function isValidTrackingSnapshot(t) {
+      return t is map &&
+        t.keys().hasAll(['pixelConnected', 'ga4Connected', 'trackingTested', 'eventsCount']) &&
+        t.keys().hasOnly(['pixelConnected', 'ga4Connected', 'trackingTested', 'eventsCount']) &&
+        t.pixelConnected is bool &&
+        t.ga4Connected is bool &&
+        t.trackingTested is bool &&
+        t.eventsCount is number && t.eventsCount >= 0;
+    }
+
+    function isValidMetaSnapshot(m) {
+      return m is map &&
+        m.keys().hasAll([
+          'campaignsCount', 'adSetsCount', 'adsCount', 'totalSpendEur', 'totalRevenueEur',
+          'totalConversions', 'totalClicks', 'totalImpressions', 'roas', 'campaigns', 'adSets', 'ads'
+        ]) &&
+        m.keys().hasOnly([
+          'campaignsCount', 'adSetsCount', 'adsCount', 'totalSpendEur', 'totalRevenueEur',
+          'totalConversions', 'totalClicks', 'totalImpressions', 'roas', 'campaigns', 'adSets', 'ads'
+        ]) &&
+        m.campaignsCount is number && m.campaignsCount >= 0 &&
+        m.adSetsCount is number && m.adSetsCount >= 0 &&
+        m.adsCount is number && m.adsCount >= 0 &&
+        m.totalSpendEur is number && m.totalSpendEur >= 0 &&
+        m.totalRevenueEur is number && m.totalRevenueEur >= 0 &&
+        m.totalConversions is number && m.totalConversions >= 0 &&
+        m.totalClicks is number && m.totalClicks >= 0 &&
+        m.totalImpressions is number && m.totalImpressions >= 0 &&
+        m.roas is number && m.roas >= 0 &&
+        m.campaigns is list && m.campaigns.size() <= 25 &&
+        (m.campaigns.size() == 0 || m.campaigns[0] is map) &&
+        m.adSets is list && m.adSets.size() <= 50 &&
+        (m.adSets.size() == 0 || m.adSets[0] is map) &&
+        m.ads is list && m.ads.size() <= 80 &&
+        (m.ads.size() == 0 || m.ads[0] is map);
+    }
+
+    function isValidGa4GscSnapshot(g) {
+      return g is map &&
+        g.keys().hasAll([
+          'paidSocialSessions', 'organicSessions', 'directSessions', 'unassignedSessions',
+          'indexedPages', 'totalGscPages', 'gscClicks90d', 'decisionLogs'
+        ]) &&
+        g.keys().hasOnly([
+          'paidSocialSessions', 'organicSessions', 'directSessions', 'unassignedSessions',
+          'indexedPages', 'totalGscPages', 'gscClicks90d', 'decisionLogs'
+        ]) &&
+        g.paidSocialSessions is number && g.paidSocialSessions >= 0 &&
+        g.organicSessions is number && g.organicSessions >= 0 &&
+        g.directSessions is number && g.directSessions >= 0 &&
+        g.unassignedSessions is number && g.unassignedSessions >= 0 &&
+        g.indexedPages is number && g.indexedPages >= 0 &&
+        g.totalGscPages is number && g.totalGscPages >= 0 &&
+        g.gscClicks90d is number && g.gscClicks90d >= 0 &&
+        g.decisionLogs is list && g.decisionLogs.size() <= 40 &&
+        (g.decisionLogs.size() == 0 || g.decisionLogs[0] is map);
+    }
+
+    function isValidTrainerReview(review) {
+      return review is map &&
+        review.keys().hasAll(['status', 'comment']) &&
+        review.keys().hasOnly(['status', 'trainerGrade', 'comment', 'reviewerName', 'reviewedAt']) &&
+        review.status in ['pending', 'needs_revision', 'validated'] &&
+        review.comment is string && review.comment.size() <= 2000 &&
+        (!('trainerGrade' in review) || review.trainerGrade == null || (review.trainerGrade is number && review.trainerGrade >= 0 && review.trainerGrade <= 100)) &&
+        (!('reviewerName' in review) || review.reviewerName == null || (review.reviewerName is string && review.reviewerName.size() <= 120)) &&
+        (!('reviewedAt' in review) || review.reviewedAt == null || (review.reviewedAt is string && review.reviewedAt.size() <= 64));
+    }
+
+    function isValidCohortSubmission(data, classCode) {
+      return data.keys().hasAll([
+          'ownerUid', 'classCode', 'source', 'currency', 'student', 'score',
+          'scenarioSummary', 'trackingSnapshot', 'metaSnapshot', 'ga4GscSnapshot',
+          'trainerReview', 'submittedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'classCode', 'source', 'currency', 'student', 'score',
+          'scenarioSummary', 'trackingSnapshot', 'metaSnapshot', 'ga4GscSnapshot',
+          'trainerReview', 'submittedAt', 'updatedAt'
+        ]) &&
+        data.ownerUid is string && isValidId(data.ownerUid) &&
+        data.classCode is string && data.classCode == classCode && isValidClassCode(data.classCode) &&
+        data.source in ['cloud', 'json_import'] &&
+        data.currency in ['EUR', 'XOF', 'USD'] &&
+        isValidStudentMap(data.student) &&
+        isValidScoreMap(data.score) &&
+        isValidScenarioSummary(data.scenarioSummary) &&
+        isValidTrackingSnapshot(data.trackingSnapshot) &&
+        isValidMetaSnapshot(data.metaSnapshot) &&
+        isValidGa4GscSnapshot(data.ga4GscSnapshot) &&
+        isValidTrainerReview(data.trainerReview) &&
+        data.submittedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    // Users (Strictly isolated PII)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if false;
+      allow create: if isEmailVerified() &&
+        isValidId(uid) &&
+        isOwner(uid) &&
+        isValidUserProfile(incoming(), uid) &&
+        (incoming().role == 'learner' || isAdmin()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isEmailVerified() &&
+        isValidId(uid) &&
+        isValidUserProfile(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(uid) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Admins Registry (Read-only self check; managed via console)
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow list, write: if false;
+    }
+
+    // Cohort AI Lock Policies (Zero-PII non-enumerable session setting)
+    match /cohort_policies/{classCode} {
+      allow get: if isValidClassCode(classCode);
+      allow list: if false;
+      allow create, update: if isEmailVerified() &&
+        isValidClassCode(classCode) &&
+        (isCohortTrainer(classCode) || isAdmin()) &&
+        isValidCohortPolicy(incoming(), classCode) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isEmailVerified() &&
+        isValidClassCode(classCode) &&
+        (isCohortTrainer(classCode) || isAdmin());
+    }
+
+    // Cohorts
+    match /cohorts/{classCode} {
+      allow get: if isEmailVerified() && isValidClassCode(classCode);
+      allow list: if isEmailVerified() && (
+        existing().trainerUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isEmailVerified() &&
+        isValidClassCode(classCode) &&
+        isValidCohort(incoming(), classCode) &&
+        incoming().trainerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isEmailVerified() &&
+        isValidClassCode(classCode) &&
+        isValidCohort(incoming(), classCode) &&
+        incoming().classCode == existing().classCode &&
+        incoming().trainerUid == existing().trainerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (existing().trainerUid == request.auth.uid || isAdmin()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'program', 'trainerName', 'expectedScenario', 'currency', 'aiHelpBlocked', 'updatedAt'
+        ]);
+      allow delete: if isEmailVerified() &&
+        isValidClassCode(classCode) &&
+        (existing().trainerUid == request.auth.uid || isAdmin());
+
+      // Submissions Subcollection (Master Gate on parent cohort)
+      match /submissions/{submissionId} {
+        allow get: if isEmailVerified() &&
+          isValidClassCode(classCode) &&
+          isValidId(submissionId) &&
+          (existing().ownerUid == request.auth.uid || isCohortTrainer(classCode) || isAdmin());
+
+        allow list: if isEmailVerified() &&
+          isValidClassCode(classCode) &&
+          (existing().ownerUid == request.auth.uid || isCohortTrainer(classCode) || isAdmin());
+
+        allow create: if isEmailVerified() &&
+          isValidClassCode(classCode) &&
+          isValidId(submissionId) &&
+          isValidCohortSubmission(incoming(), classCode) &&
+          cohortExists(classCode) &&
+          incoming().submittedAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (
+            // Action 1: Learner submits their own Cloud snapshot (must start pending with empty comment)
+            (
+              incoming().ownerUid == request.auth.uid &&
+              incoming().source == 'cloud' &&
+              incoming().trainerReview.status == 'pending' &&
+              incoming().trainerReview.comment == ''
+            ) ||
+            // Action 2: Cohort trainer or Admin imports a .json batch submission
+            (
+              (isCohortTrainer(classCode) || isAdmin()) &&
+              incoming().ownerUid == request.auth.uid &&
+              incoming().source == 'json_import'
+            )
+          );
+
+        allow update: if isEmailVerified() &&
+          isValidClassCode(classCode) &&
+          isValidId(submissionId) &&
+          isValidCohortSubmission(incoming(), classCode) &&
+          cohortExists(classCode) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().classCode == existing().classCode &&
+          incoming().source == existing().source &&
+          incoming().submittedAt == existing().submittedAt &&
+          incoming().updatedAt == request.time &&
+          (
+            // Tier 1: Cohort trainer or Admin updates evaluation review
+            (
+              (isCohortTrainer(classCode) || isAdmin()) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['trainerReview', 'updatedAt'])
+            ) ||
+            // Tier 2: Cohort trainer refreshes a .json imported submission
+            (
+              (isCohortTrainer(classCode) || isAdmin()) &&
+              existing().source == 'json_import' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'student', 'currency', 'score', 'scenarioSummary',
+                'trackingSnapshot', 'metaSnapshot', 'ga4GscSnapshot', 'trainerReview', 'updatedAt'
+              ])
+            ) ||
+            // Tier 3: Learner refreshes their Cloud snapshot (blocked once validated)
+            (
+              existing().ownerUid == request.auth.uid &&
+              existing().source == 'cloud' &&
+              existing().trainerReview.status != 'validated' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'student', 'currency', 'score', 'scenarioSummary',
+                'trackingSnapshot', 'metaSnapshot', 'ga4GscSnapshot', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isEmailVerified() &&
+          isValidClassCode(classCode) &&
+          isValidId(submissionId) &&
+          (isCohortTrainer(classCode) || isAdmin());
+      }
+    }
+  }
+}
